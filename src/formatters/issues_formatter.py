@@ -71,6 +71,7 @@ _UPDATE_ACTION_TEXT = {
     "field_removed": "cleared field",
     "assigned": "assigned issue",
     "unassigned": "unassigned issue",
+    "status_changed": "changed issue status",
 }
 
 

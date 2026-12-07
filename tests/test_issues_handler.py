@@ -3,6 +3,8 @@
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
 from src.formatters.issues_formatter import (
     format_issue_message,
     format_issue_update_message,
@@ -274,6 +276,51 @@ def test_attribute_only_burst_suppressed_by_default():
         return plugin.sent
 
     assert asyncio.run(scenario()) == []
+
+
+@pytest.mark.parametrize("status_first", [True, False])
+@pytest.mark.parametrize("notify_issue_updates", [True, False])
+def test_creation_burst_merges_status_change(status_first, notify_issue_updates):
+    async def scenario():
+        plugin = FakePlugin(notify_issue_updates=notify_issue_updates)
+        notifier = IssueNotifier(plugin, quiet_seconds=0.02, max_wait_seconds=0.2)
+        actions = (
+            ("status_changed", "opened") if status_first else ("opened", "status_changed")
+        )
+        for action in actions:
+            assert await notifier.handle(make_event(action)) is None
+        assert await notifier.handle(make_event("typed", issue_type="Bug")) is None
+        await asyncio.sleep(0.1)
+        return plugin.sent
+
+    sent = asyncio.run(scenario())
+
+    assert len(sent) == 1
+    message, event_type = sent[0]
+    assert event_type == "issues"
+    assert "opened issue" in message
+    assert "Type: Bug" in message
+
+
+@pytest.mark.parametrize("notify_issue_updates", [True, False])
+def test_standalone_status_change_follows_update_setting(notify_issue_updates):
+    async def scenario():
+        plugin = FakePlugin(notify_issue_updates=notify_issue_updates)
+        notifier = IssueNotifier(plugin, quiet_seconds=0.02, max_wait_seconds=0.2)
+        assert await notifier.handle(make_event("status_changed")) is None
+        assert plugin.sent == []
+        await asyncio.sleep(0.1)
+        return plugin.sent
+
+    sent = asyncio.run(scenario())
+
+    if notify_issue_updates:
+        assert len(sent) == 1
+        message, event_type = sent[0]
+        assert event_type == "issues"
+        assert "changed issue status" in message
+    else:
+        assert sent == []
 
 
 def test_standalone_attribute_change_notified_when_enabled():

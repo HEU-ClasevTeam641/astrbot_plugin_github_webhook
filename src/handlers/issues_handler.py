@@ -40,6 +40,7 @@ ATTRIBUTE_ACTIONS = frozenset(
         "field_removed",
         "assigned",
         "unassigned",
+        "status_changed",
     }
 )
 
